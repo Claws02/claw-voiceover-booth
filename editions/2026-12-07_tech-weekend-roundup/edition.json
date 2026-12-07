@@ -1,0 +1,282 @@
+{
+ "id": "2026-12-07_tech-weekend-roundup",
+ "title": "What's new in tech: the weekend",
+ "date": "2026-12-07",
+ "window": "THE WEEKEND · FRI DEC 4 – MON DEC 7",
+ "video": "video.mp4",
+ "total": 384.85,
+ "sections": [
+  {
+   "id": "cold",
+   "label": "Cold open",
+   "start": 0.0,
+   "dur": 16.3,
+   "lines": [
+    [
+     0.4,
+     "What's new in tech. This is the weekend edition: Friday, December 4th, through Monday morning."
+    ],
+    [
+     3.2,
+     "6 stories. Here's what happened."
+    ]
+   ]
+  },
+  {
+   "id": "s1",
+   "label": "DoorDash breach: 274M emails",
+   "start": 15.95,
+   "dur": 62,
+   "lines": [
+    [
+     0.4,
+     "Story one: a DoorDash breach dataset just landed in Have I Been Pwned."
+    ],
+    [
+     6,
+     "273.9 million unique email addresses, the breach-tracking service says."
+    ],
+    [
+     12,
+     "About 56% were already in its database from older breaches."
+    ],
+    [
+     17,
+     "It also holds names, phone numbers and home addresses."
+    ],
+    [
+     24,
+     "A group calling itself \"The Cabal\" claimed it. DoorDash hasn't confirmed the count."
+    ],
+    [
+     31,
+     "DoorDash says passwords and payment cards weren't exposed."
+    ],
+    [
+     38,
+     "What to do: check HIBP, and expect fake delivery emails that use your real address."
+    ],
+    [
+     46,
+     "274 million addresses isn't 274 million people. That number hasn't been reconciled."
+    ],
+    [
+     54,
+     "If you've ever ordered, assume your address is out there."
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "label": "OpenAI stalls, AI chips slide",
+   "start": 77.6,
+   "dur": 64,
+   "lines": [
+    [
+     0.4,
+     "Story two: the AI money machine wobbled on Friday."
+    ],
+    [
+     6,
+     "The Wall Street Journal reported OpenAI hit about $50 billion in annualized revenue by November…"
+    ],
+    [
+     11,
+     "…flat for two months, and roughly 20% below its internal target."
+    ],
+    [
+     18,
+     "AI chip stocks fell hard: Cerebras about −18%, Nvidia nearly 8%."
+    ],
+    [
+     26,
+     "Why? A lot of the AI build-out is financed against one company's growth."
+    ],
+    [
+     33,
+     "Cerebras reportedly got about a third of last quarter's revenue from OpenAI."
+    ],
+    [
+     40,
+     "On Hacker News the mood was blunt. Treat that as mood, not data."
+    ],
+    [
+     47,
+     "Watch Nvidia's delayed filing, and whether OpenAI confirms the numbers."
+    ],
+    [
+     55,
+     "Not investment advice. Just the plumbing of the AI boom."
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "label": "ARC Prize grand prize won",
+   "start": 141.25,
+   "dur": 62,
+   "lines": [
+    [
+     0.4,
+     "Story three: the ARC Prize grand prize was finally claimed."
+    ],
+    [
+     6,
+     "Top score on the private ARC-AGI-2 test: 91.25%, by Yi-Chia Chen's Fields Model."
+    ],
+    [
+     12,
+     "Four teams cleared the 85% bar that unlocks the grand prize."
+    ],
+    [
+     17,
+     "$275,000 grand prize, and every winning solution is open source."
+    ],
+    [
+     24,
+     "ARC puzzles show a few examples and ask you to infer the rule. Memorizing doesn't help."
+    ],
+    [
+     32,
+     "Entries ran inside Kaggle's compute limits, with no internet access."
+    ],
+    [
+     40,
+     "Next: ARC-AGI-3's $700k prize is still unclaimed, and version 4 is coming."
+    ],
+    [
+     48,
+     "Benchmarks get beaten, then replaced. That's the system working."
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "label": "Encryption scare, week two",
+   "start": 202.9,
+   "dur": 58,
+   "lines": [
+    [
+     0.4,
+     "Story four: last week's encryption scare kept moving."
+    ],
+    [
+     6,
+     "Reuters reported the NSA is weighing restrictions on AI-powered cryptography research."
+    ],
+    [
+     12,
+     "The New York Times said the NSA asked AI labs to pause it. Nobody has confirmed either."
+    ],
+    [
+     17,
+     "Meanwhile, OpenSSH's development code reportedly switches its default key to P-384…"
+    ],
+    [
+     22,
+     "…and adds composite keys pairing post-quantum ML-DSA-87 with P-384."
+    ],
+    [
+     30,
+     "Post-quantum is now reaching the tools developers use every day."
+    ],
+    [
+     40,
+     "Those are dev commits, not a release. Full explainer in the encryption episode."
+    ],
+    [
+     48,
+     "If you manage SSH keys, it's a good week to inventory them."
+    ]
+   ]
+  },
+  {
+   "id": "s5",
+   "label": "YouTube vs fully-AI music",
+   "start": 260.55,
+   "dur": 56,
+   "lines": [
+    [
+     0.4,
+     "Story five: YouTube just cut fully AI-made music out of a key payout."
+    ],
+    [
+     6,
+     "Tracks that are fully AI no longer share in subscription royalties."
+    ],
+    [
+     13,
+     "A new opt-in tool finds AI vocals cloning an artist's voice. The artist decides: remove it or leave it."
+    ],
+    [
+     19,
+     "Tidal reportedly goes further, banning fully AI music from December 9th."
+    ],
+    [
+     27,
+     "The line is \"fully\" AI. Songs with some AI get labeled, not cut."
+    ],
+    [
+     38,
+     "Open questions: when it takes effect, and what happens to ad revenue."
+    ],
+    [
+     46,
+     "Expect a lot of arguments about what counts as \"fully.\""
+    ]
+   ]
+  },
+  {
+   "id": "s6",
+   "label": "Wall Street goes 23/5",
+   "start": 316.2,
+   "dur": 56,
+   "lines": [
+    [
+     0.4,
+     "Story six: US stocks now trade 23 hours a day, five days a week."
+    ],
+    [
+     6,
+     "Five exchanges opened a new 9 p.m. to 4 a.m. Eastern session Sunday night."
+    ],
+    [
+     12,
+     "Night one on Cboe's EDGX: about 33 million shares, against roughly 1.9 billion on a normal day."
+    ],
+    [
+     18,
+     "About a third of S&P 500 stocks didn't trade even once overnight."
+    ],
+    [
+     26,
+     "Thin books mean wider spreads. And no market orders overnight on Nasdaq or Arca."
+    ],
+    [
+     38,
+     "Brokers are rolling it out at different speeds. Watch whether volume grows."
+    ],
+    [
+     46,
+     "Orderly start. Real engineering. Not a revolution, yet."
+    ]
+   ]
+  },
+  {
+   "id": "outro",
+   "label": "Outro",
+   "start": 371.85,
+   "dur": 13,
+   "lines": [
+    [
+     0.4,
+     "That's the weekend in tech. Sources are in the description."
+    ],
+    [
+     6.5,
+     "Tomorrow we're back to the last 24 hours."
+    ]
+   ]
+  }
+ ]
+}

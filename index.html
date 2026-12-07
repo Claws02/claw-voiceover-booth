@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; media-src 'self' blob:; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#100d26">
+<title>CLAW voiceover booth</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="#" class="brand" id="home">CL<b>A</b>W <span>voiceover booth</span></a>
+  <button id="gear" class="ghost" aria-label="Upload settings">Settings</button>
+</header>
+
+<main id="list-view" class="wrap">
+  <h1>Editions</h1>
+  <p class="lede">Pick an edition. Each section plays muted with its script under it. Talk along, review the take, and upload it.</p>
+  <div id="editions"><p class="dim">Loading…</p></div>
+</main>
+
+<main id="ed-view" class="wrap" hidden>
+  <div class="stage">
+    <div class="vbox">
+      <video id="vid" playsinline muted preload="auto"></video>
+      <div id="count" class="count" hidden></div>
+      <div id="recdot" class="recdot" hidden>● REC <span id="rectime">0:00</span></div>
+    </div>
+    <div class="prompt" aria-live="polite">
+      <div id="secname" class="secname"></div>
+      <div id="line" class="line"></div>
+      <div id="next" class="next"></div>
+      <div class="sbar"><i id="sprog"></i></div>
+    </div>
+    <div class="controls" id="controls"></div>
+    <div id="msg" class="msg" role="status"></div>
+  </div>
+  <h2 id="edtitle"></h2>
+  <p id="edsub" class="dim"></p>
+  <ol id="sections" class="sections"></ol>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" id="setform">
+    <h2>Upload settings</h2>
+    <p class="dim">Takes are committed straight to your private repo. These stay on this device only and are sent only to api.github.com.</p>
+    <label>GitHub token <input id="s-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label>Repository <input id="s-repo" autocomplete="off" spellcheck="false" placeholder="owner/name"></label>
+    <label>Branch <input id="s-branch" autocomplete="off" spellcheck="false" value="vo-inbox"></label>
+    <details><summary>Make a token</summary><ol>
+      <li>github.com › Settings › Developer settings › Fine-grained tokens › Generate new token.</li>
+      <li>Repository access: <b>Only select repositories</b> › your research repo.</li>
+      <li>Permissions › Repository › <b>Contents: Read and write</b>. Nothing else.</li>
+      <li>Expiration: your call (90 days is a sane default). Paste it above.</li>
+    </ol></details>
+    <div class="row"><button type="button" id="s-test" class="ghost">Test</button><button type="button" id="s-clear" class="ghost">Forget</button><span class="grow"></span><button value="save" class="primary">Save</button></div>
+    <p id="s-msg" class="dim"></p>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body></html>

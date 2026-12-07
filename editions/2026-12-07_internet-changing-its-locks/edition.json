@@ -1,0 +1,366 @@
+{
+ "id": "2026-12-07_internet-changing-its-locks",
+ "title": "The internet is changing its locks",
+ "date": "2026-12-07",
+ "window": "",
+ "video": "video.mp4",
+ "total": 443.15,
+ "sections": [
+  {
+   "id": "cold",
+   "label": "Cold open",
+   "start": 0.0,
+   "dur": 26,
+   "lines": [
+    [
+     0.4,
+     "In one week, the NSA, nine tech giants, Chrome and Firefox all said the same thing."
+    ],
+    [
+     6,
+     "Change the locks. Move to post-quantum cryptography, now."
+    ],
+    [
+     11.5,
+     "Two AI labs say their models found weaknesses in some of today's internet crypto."
+    ],
+    [
+     17.5,
+     "Nobody will say which lock is broken. Here's what we do know."
+    ]
+   ]
+  },
+  {
+   "id": "why",
+   "label": "Why does public-key crypto exist?",
+   "start": 25.65,
+   "dur": 38,
+   "lines": [
+    [
+     0.4,
+     "Your browser and a website have never met, and anyone on the wire can listen."
+    ],
+    [
+     7,
+     "Yet they need a shared secret key to encrypt everything after hello."
+    ],
+    [
+     12.5,
+     "Each mixes a private secret into a public value and swaps only the mixture."
+    ],
+    [
+     19,
+     "Both end with the same secret. The eavesdropper can't un-mix the paint."
+    ],
+    [
+     26,
+     "Real crypto swaps paint for math that's easy forward, hard backward."
+    ],
+    [
+     32,
+     "Its security is a bet that the backward direction stays hard."
+    ]
+   ]
+  },
+  {
+   "id": "what",
+   "label": "What actually happened?",
+   "start": 63.3,
+   "dur": 42,
+   "lines": [
+    [
+     0.4,
+     "Two stories got blended in the headlines. Keep them apart."
+    ],
+    [
+     6,
+     "Nov 30: papers on post-quantum math. A theoretical attack experts call impractical."
+    ],
+    [
+     13,
+     "Dec 2: US agencies say AI labs disclosed discoveries hitting some crypto in use today."
+    ],
+    [
+     20,
+     "Same day: nine companies back moving to NIST's post-quantum standards ASAP."
+    ],
+    [
+     26,
+     "Dec 3–5: Chrome and Firefox move off P-256. The labs confirm, but name no algorithm."
+    ],
+    [
+     33.5,
+     "Official line: not an immediate and widespread threat. Upgrade anyway."
+    ]
+   ]
+  },
+  {
+   "id": "vocab",
+   "label": "What's the vocabulary?",
+   "start": 104.95,
+   "dur": 38,
+   "lines": [
+    [
+     0.4,
+     "Six words and you can read every article about this."
+    ],
+    [
+     5,
+     "RSA and elliptic curves (P-256, X25519): the classical locks on today's web."
+    ],
+    [
+     12,
+     "ML-KEM and ML-DSA: NIST's post-quantum standards for key exchange and signatures."
+    ],
+    [
+     20,
+     "Hybrid: run old and new together. An attacker has to break both."
+    ],
+    [
+     27,
+     "Harvest now, decrypt later: why waiting is a bet with your old traffic."
+    ],
+    [
+     33,
+     "Key exchange and signatures are separate problems. That matters in a minute."
+    ]
+   ]
+  },
+  {
+   "id": "break",
+   "label": "What does it mean to \"break\" crypto?",
+   "start": 142.6,
+   "dur": 44,
+   "lines": [
+    [
+     0.4,
+     "A \"break\" usually isn't a bug in code. It's a better algorithm."
+    ],
+    [
+     6,
+     "Here I factor toy RSA numbers two ways, on the same computer."
+    ],
+    [
+     13,
+     "Trial division: every 8 bits added costs roughly 16× more time."
+    ],
+    [
+     20,
+     "Pollard's rho, a smarter method: the 56-bit number falls in 8 ms instead of 7 s."
+    ],
+    [
+     28,
+     "Real keys are 2048+ bits, far beyond both. But the shape is the story."
+    ],
+    [
+     35,
+     "A math advance moves the cost curve down for every key using that math, at once."
+    ]
+   ]
+  },
+  {
+   "id": "trace",
+   "label": "Trace one HTTPS handshake",
+   "start": 186.25,
+   "dur": 46,
+   "lines": [
+    [
+     0.4,
+     "Your browser already does this on many big sites. Follow one connection."
+    ],
+    [
+     6,
+     "Hello: the browser sends two key shares, a classical X25519 and a post-quantum ML-KEM key."
+    ],
+    [
+     13,
+     "The server answers with its X25519 share and an ML-KEM ciphertext."
+    ],
+    [
+     19,
+     "Each side now holds two secrets and hashes them together into one session key."
+    ],
+    [
+     25,
+     "To read the traffic, an attacker must break both. That's the hybrid bet."
+    ],
+    [
+     31,
+     "I ran it with the real library: same key on both sides, in microseconds."
+    ],
+    [
+     39,
+     "The group is X25519MLKEM768. Firefox says over half its handshakes already use PQ."
+    ]
+   ]
+  },
+  {
+   "id": "numbers",
+   "label": "Which numbers actually matter?",
+   "start": 231.9,
+   "dur": 36,
+   "lines": [
+    [
+     0.4,
+     "The marketing number is \"quantum-safe.\" The engineering number is bytes."
+    ],
+    [
+     6,
+     "X25519 key exchange: 64 bytes round trip. ML-KEM-768: 2,272."
+    ],
+    [
+     13,
+     "That's about 36× more data, but compute is still microseconds on this machine."
+    ],
+    [
+     20,
+     "Bigger hellos can spill past one network packet, and some old middleboxes choke on that."
+    ],
+    [
+     28,
+     "So for key exchange the cost is bandwidth and compatibility, not CPU."
+    ]
+   ]
+  },
+  {
+   "id": "fail",
+   "label": "How does it fail?",
+   "start": 267.55,
+   "dur": 38,
+   "lines": [
+    [
+     0.4,
+     "Crypto rarely fails loudly. It fails later."
+    ],
+    [
+     6,
+     "An attacker can record encrypted traffic today and just store it."
+    ],
+    [
+     12,
+     "If the math falls years from now, those recordings open. Long-lived secrets are exposed now."
+    ],
+    [
+     20,
+     "Second failure: old boxes. Firewalls, VPNs, appliances that can't be upgraded."
+    ],
+    [
+     27,
+     "Third: silent fallback. If either side lacks PQ, the connection quietly goes classical."
+    ],
+    [
+     33,
+     "That's why NSA's first step is boring: inventory where public-key crypto lives."
+    ]
+   ]
+  },
+  {
+   "id": "certs",
+   "label": "What's the hard constraint?",
+   "start": 305.2,
+   "dur": 44,
+   "lines": [
+    [
+     0.4,
+     "Key exchange got a drop-in upgrade. Proving who you are didn't."
+    ],
+    [
+     6,
+     "Every connection carries signatures: certificates, the handshake, transparency logs."
+    ],
+    [
+     12,
+     "Swap P-256 for post-quantum ML-DSA and that's about 33× more bytes, every connection."
+    ],
+    [
+     20,
+     "And today there are no publicly trusted post-quantum certificate authorities."
+    ],
+    [
+     27,
+     "Chrome and Mozilla's answer: Merkle Tree Certificates, keeping big signatures off the hot path."
+    ],
+    [
+     34,
+     "Meanwhile, Chrome plans to stop trusting P-256 CA keys on March 15, 2027."
+    ]
+   ]
+  },
+  {
+   "id": "myths",
+   "label": "What's contested, and what's stale?",
+   "start": 348.85,
+   "dur": 40,
+   "lines": [
+    [
+     0.4,
+     "Four claims you'll see in the comments this week. Let's stamp them."
+    ],
+    [
+     6,
+     "\"AI broke internet encryption\": wrong. Officials say no immediate, widespread threat."
+    ],
+    [
+     13,
+     "\"Anthropic broke post-quantum crypto\": wrong. The attack's cost is called \"galactic.\""
+    ],
+    [
+     20,
+     "\"RSA-2048 is broken\": unverified. That's forum speculation, not a source."
+    ],
+    [
+     27,
+     "\"P-256 is the weak one\": unknown. Browsers are moving off it without saying why."
+    ],
+    [
+     34,
+     "Until an algorithm is named, treat every specific claim as a guess."
+    ]
+   ]
+  },
+  {
+   "id": "do",
+   "label": "What do I do, and how do I test it?",
+   "start": 388.5,
+   "dur": 40,
+   "lines": [
+    [
+     0.4,
+     "You don't need a quantum computer to act on this. Four moves."
+    ],
+    [
+     6,
+     "Check your browser: DevTools, the Security tab, look for X25519MLKEM768."
+    ],
+    [
+     13,
+     "Running a server? Turn on the hybrid group, and P-384 as a fallback."
+    ],
+    [
+     20,
+     "Get your certificate chain off P-256 before March 15, 2027. Then inventory the rest."
+    ],
+    [
+     27,
+     "Smallest test: predict which group your site negotiates, then run it and see."
+    ]
+   ]
+  },
+  {
+   "id": "verdict",
+   "label": "Verdict",
+   "start": 428.15,
+   "dur": 15,
+   "lines": [
+    [
+     0.4,
+     "Verdict: nothing's broken for you today. The locks are being replaced early, on purpose."
+    ],
+    [
+     7.5,
+     "The one thing to watch: which algorithm gets named, and what it costs to attack."
+    ]
+   ]
+  }
+ ]
+}
