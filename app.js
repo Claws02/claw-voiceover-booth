@@ -164,7 +164,7 @@
     const s = ed.sections[cur]; const lt = vid.currentTime - s.start;
     showLine(lineAt(lt));
     $('#sprog').style.width = Math.min(100, Math.max(0, 100 * lt / s.dur)) + '%';
-    if (mode === 'rec') $('#rectime').textContent = fmt((performance.now() - recStart) / 1000);
+    if (mode === 'rec') $('#rectime').textContent = fmt((performance.now() - recStart) / 1000) + ' ' + '▮'.repeat(Math.min(5, Math.ceil(level * 12))).padEnd(5, '▯');
     if (lt >= s.dur - 0.05 && !vid.paused) {
       vid.pause();
       if (mode === 'rec') msg('Section finished. Wrap up your line, then tap Stop.');
@@ -181,32 +181,55 @@
   }
 
   // ---------------------------------------------------------------- recording
-  // iPhone: Safari claims audio/webm but often records nothing in it; its native format is audio/mp4 (AAC).
-  // So mp4 goes first. Any format that ever returns an empty take is remembered as bad on this device.
-  const MIMES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/aac', ''];
-  const badMimes = () => store.get('badmimes').split('|').filter(Boolean);
-  const pickMime = () => MIMES.find(m => !badMimes().includes(m || 'default') &&
-    (m === '' || (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m))));
-  const extOf = t => t.includes('webm') ? 'webm' : t.includes('aac') ? 'aac' : t.includes('ogg') ? 'ogg' : 'm4a';
+  // Raw capture, no MediaRecorder: on iPhone, MediaRecorder can hand back zero data while the mic is
+  // live (it did, in every format). Instead the mic feeds Web Audio, we keep the raw samples and write
+  // a 16-bit mono WAV ourselves. Plays everywhere, and the build pipeline reads it directly.
+  const extOf = () => 'wav';
+  let level = 0, peak = 0;
+
+  function wav(bufs, rate) {
+    const n = bufs.reduce((a, b) => a + b.length, 0);
+    const dv = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    str(36, 'data'); dv.setUint32(40, n * 2, true);
+    let o = 44;
+    for (const b of bufs) for (let i = 0; i < b.length; i++) { const x = Math.max(-1, Math.min(1, b[i])); dv.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+    return new Blob([dv.buffer], { type: 'audio/wav' });
+  }
 
   async function startTake() {
     msg('');
-    if (!window.MediaRecorder || !navigator.mediaDevices) { msg('This browser can’t record audio. Try Safari or Chrome.', true); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !navigator.mediaDevices) { msg('This browser can’t record audio. Try Safari or Chrome.', true); return; }
+    const ac = new AC();                                  // created inside the tap, so iOS lets it run
+    ac.resume().catch(() => {});
     try {
       if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-    } catch (e) { msg('Microphone blocked. Allow mic access for this site in your browser settings.', true); return; }
+    } catch (e) { ac.close(); msg('Microphone blocked. Allow mic access for this site in your browser settings.', true); return; }
     try { wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch (e) { wake = null; }
     const s = ed.sections[cur];
     vid.pause(); vid.currentTime = s.start + 0.05; shown = -1; showLine(0);
+    // wire the mic now (during the countdown) so capture is warm when recording starts
+    const src = ac.createMediaStreamSource(stream);
+    const proc = ac.createScriptProcessor(4096, 1, 1);
+    const bufs = [];
+    proc.onaudioprocess = e => {
+      const d = e.inputBuffer.getChannelData(0);
+      let m = 0; for (let i = 0; i < d.length; i += 16) { const v = Math.abs(d[i]); if (v > m) m = v; }
+      level = m;
+      if (mode === 'rec') { bufs.push(new Float32Array(d)); if (m > peak) peak = m; }
+    };
+    src.connect(proc); proc.connect(ac.destination);     // output stays silent; the connection keeps it running
+    rec = { ac, bufs, stop: () => { try { src.disconnect(); proc.disconnect(); } catch (e) {} ac.close().catch(() => {}); } };
     mode = 'count'; controls();
     const cd = $('#count'); cd.hidden = false;
     for (const n of [3, 2, 1]) { if (mode !== 'count') { cd.hidden = true; return; } cd.textContent = n; await new Promise(r => setTimeout(r, 850)); }
     cd.hidden = true; if (mode !== 'count') return;
-    const mime = pickMime() || '';
-    rec = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 128000 }, mime ? { mimeType: mime } : {}));
-    chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.start(); recStart = performance.now();   // no timeslice: iOS drops data with it; we get one chunk at stop
-    rec.chosen = mime;
+    await ac.resume().catch(() => {});
+    peak = 0; recStart = performance.now();
     mode = 'rec'; controls(); $('#recdot').hidden = false;
     vid.play().catch(() => {});
     startLoop();
@@ -214,28 +237,26 @@
 
   async function stopTake() {
     if (!rec) return;
-    const done = new Promise(r => { rec.onstop = r; });
+    const r = rec; rec = null;
+    mode = 'stopping';
     const track = stream && stream.getAudioTracks()[0];
-    const diag = track ? `mic ${track.readyState}${track.muted ? ', muted' : ''}` : 'no mic';
-    try { rec.requestData && rec.state === 'recording' && rec.requestData(); } catch (e) {}
-    rec.stop(); await done;
-    await new Promise(r => setTimeout(r, 150));          // let a late dataavailable land
-    const chosen = rec.chosen, type = (rec.mimeType || chosen || 'audio/mp4').split(';')[0];
-    const blob = new Blob(chunks, { type });
+    const diag = `${track ? 'mic ' + track.readyState + (track.muted ? ', muted' : '') : 'no mic'}, audio ${r.ac.state}, ${r.ac.sampleRate} Hz`;
+    const rate = r.ac.sampleRate;
+    r.stop();
     const dur = (performance.now() - recStart) / 1000;
-    rec = null; vid.pause(); $('#recdot').hidden = true; releaseMic();
+    vid.pause(); $('#recdot').hidden = true; releaseMic();
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
-    if (blob.size < 1024 && dur > 1.5) {
-      store.set('badmimes', [...new Set([...badMimes(), chosen || 'default'])].join('|'));
+    const samples = r.bufs.reduce((a, b) => a + b.length, 0);
+    if (samples < rate * 0.5) {
       take = null; mode = 'idle'; controls();
-      const next = pickMime();
-      msg(`That take came back empty (${type}, ${chunks.length} chunks, ${diag}). ` +
-          (next !== undefined ? `Switched to ${next || 'the browser default'}. Tap Record again.` : 'No other recording format left on this browser.'), true);
+      msg(`No audio came through (${(samples / rate).toFixed(1)} s captured; ${diag}). Tap Record to try again.`, true);
       return;
     }
-    take = { blob, ext: extOf(type), dur };
+    take = { blob: wav(r.bufs, rate), ext: 'wav', dur: samples / rate };
     mode = 'review'; controls();
-    msg(`Take: ${fmt(dur)}, ${(blob.size / 1024).toFixed(0)} KB (${type}). Play it back, redo, or upload.`);
+    const quiet = peak < 0.02;
+    msg(`Take: ${fmt(take.dur)}, ${(take.blob.size / 1048576).toFixed(1)} MB` +
+        (quiet ? '. It sounds nearly silent: check the mic isn’t covered.' : '. Play it back, redo, or upload.'), quiet);
   }
 
   // Take playback. iPhone notes: (1) while the mic is open, iOS routes audio to the quiet earpiece,
@@ -297,7 +318,7 @@
     try { await gh('/branches/' + encodeURIComponent(c.branch)); $('#s-msg').textContent = `✓ Can reach ${c.repo} @ ${c.branch}.`; }
     catch (e) { $('#s-msg').textContent = e.message; }
   };
-  $('#s-clear').onclick = () => { ['token', 'repo', 'branch', 'badmimes'].forEach(k => store.set(k, '')); $('#s-token').value = ''; $('#s-repo').value = ''; $('#s-msg').textContent = 'Forgotten on this device.'; };
+  $('#s-clear').onclick = () => { ['token', 'repo', 'branch'].forEach(k => store.set(k, '')); $('#s-token').value = ''; $('#s-repo').value = ''; $('#s-msg').textContent = 'Forgotten on this device.'; };
 
   // ---------------------------------------------------------------- routing
   function route() { const id = decodeURIComponent(location.hash.slice(1)); id ? showEdition(id) : showList(); }
