@@ -165,6 +165,14 @@
     showLine(lineAt(lt));
     $('#sprog').style.width = Math.min(100, Math.max(0, 100 * lt / s.dur)) + '%';
     if (mode === 'rec') $('#rectime').textContent = fmt((performance.now() - recStart) / 1000) + ' ' + '▮'.repeat(Math.min(5, Math.ceil(level * 12))).padEnd(5, '▯');
+    if (mode === 'review' && take && !aud.paused) {      // playback: the picture follows the take
+      const v0 = s.start + 0.05, want = v0 + (aud.currentTime - take.sync);
+      if (want < v0) { if (!vid.paused) vid.pause(); if (!vid.seeking && Math.abs(vid.currentTime - v0) > 0.1) vid.currentTime = v0; }
+      else if (want < s.start + s.dur - 0.05) {
+        if (vid.paused) vid.play().catch(() => {});
+        if (!vid.seeking && Math.abs(vid.currentTime - want) > 0.2) vid.currentTime = want;
+      }
+    }
     if (lt >= s.dur - 0.05 && !vid.paused) {
       vid.pause();
       if (mode === 'rec') msg('Section finished. Wrap up your line, then tap Stop.');
@@ -215,15 +223,20 @@
     // wire the mic now (during the countdown) so capture is warm when recording starts
     const src = ac.createMediaStreamSource(stream);
     const proc = ac.createScriptProcessor(4096, 1, 1);
-    const bufs = [];
+    const bufs = [], syncs = []; let got = 0; const v0 = s.start + 0.05;
     proc.onaudioprocess = e => {
       const d = e.inputBuffer.getChannelData(0);
       let m = 0; for (let i = 0; i < d.length; i += 16) { const v = Math.abs(d[i]); if (v > m) m = v; }
       level = m;
-      if (mode === 'rec') { bufs.push(new Float32Array(d)); if (m > peak) peak = m; }
+      if (mode === 'rec') {
+        bufs.push(new Float32Array(d)); if (m > peak) peak = m;
+        // sync probe: how far the take is ahead of the picture (iPhone starts the video late)
+        got += d.length;
+        if (!vid.paused && !vid.seeking && vid.readyState >= 3) syncs.push(got / ac.sampleRate - (vid.currentTime - v0));
+      }
     };
     src.connect(proc); proc.connect(ac.destination);     // output stays silent; the connection keeps it running
-    rec = { ac, bufs, stop: () => { try { src.disconnect(); proc.disconnect(); } catch (e) {} ac.close().catch(() => {}); } };
+    rec = { ac, bufs, syncs, stop: () => { try { src.disconnect(); proc.disconnect(); } catch (e) {} ac.close().catch(() => {}); } };
     mode = 'count'; controls();
     const cd = $('#count'); cd.hidden = false;
     for (const n of [3, 2, 1]) { if (mode !== 'count') { cd.hidden = true; return; } cd.textContent = n; await new Promise(r => setTimeout(r, 850)); }
@@ -252,7 +265,9 @@
       msg(`No audio came through (${(samples / rate).toFixed(1)} s captured; ${diag}). Tap Record to try again.`, true);
       return;
     }
-    take = { blob: wav(r.bufs, rate), ext: 'wav', dur: samples / rate };
+    const sv = r.syncs.slice(Math.floor(r.syncs.length * 0.2)).sort((a, b) => a - b);   // skip start-up jitter
+    const sync = sv.length ? Math.max(0, sv[Math.floor(sv.length / 2)]) : 0;
+    take = { blob: wav(r.bufs, rate), ext: 'wav', dur: samples / rate, sync };
     mode = 'review'; controls();
     const quiet = peak < 0.02;
     msg(`Take: ${fmt(take.dur)}, ${(take.blob.size / 1048576).toFixed(1)} MB` +
@@ -261,9 +276,8 @@
 
   // Take playback. iPhone notes: (1) while the mic is open, iOS routes audio to the quiet earpiece,
   // so the mic is released at Stop; (2) a persistent <audio> element, started inside the tap, is the
-  // reliable path; the muted video follows once the audio is actually playing.
+  // reliable path; the muted video is slaved to the audio clock in loop(), offset by the sync measured while recording.
   const aud = $('#aud');
-  aud.addEventListener('playing', () => { vid.play().catch(() => {}); });
   aud.addEventListener('ended', () => { vid.pause(); });
   aud.addEventListener('error', () => {
     const e = aud.error; if (!take) return;
