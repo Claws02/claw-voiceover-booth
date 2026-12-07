@@ -181,8 +181,13 @@
   }
 
   // ---------------------------------------------------------------- recording
-  const MIMES = ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm'];
-  const extOf = t => t.includes('webm') ? 'webm' : t.includes('aac') ? 'aac' : 'm4a';
+  // iPhone: Safari claims audio/webm but often records nothing in it; its native format is audio/mp4 (AAC).
+  // So mp4 goes first. Any format that ever returns an empty take is remembered as bad on this device.
+  const MIMES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/aac', ''];
+  const badMimes = () => store.get('badmimes').split('|').filter(Boolean);
+  const pickMime = () => MIMES.find(m => !badMimes().includes(m || 'default') &&
+    (m === '' || (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m))));
+  const extOf = t => t.includes('webm') ? 'webm' : t.includes('aac') ? 'aac' : t.includes('ogg') ? 'ogg' : 'm4a';
 
   async function startTake() {
     msg('');
@@ -197,10 +202,11 @@
     const cd = $('#count'); cd.hidden = false;
     for (const n of [3, 2, 1]) { if (mode !== 'count') { cd.hidden = true; return; } cd.textContent = n; await new Promise(r => setTimeout(r, 850)); }
     cd.hidden = true; if (mode !== 'count') return;
-    const mime = MIMES.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    const mime = pickMime() || '';
     rec = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 128000 }, mime ? { mimeType: mime } : {}));
     chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.start(1000); recStart = performance.now();
+    rec.start(); recStart = performance.now();   // no timeslice: iOS drops data with it; we get one chunk at stop
+    rec.chosen = mime;
     mode = 'rec'; controls(); $('#recdot').hidden = false;
     vid.play().catch(() => {});
     startLoop();
@@ -209,13 +215,27 @@
   async function stopTake() {
     if (!rec) return;
     const done = new Promise(r => { rec.onstop = r; });
+    const track = stream && stream.getAudioTracks()[0];
+    const diag = track ? `mic ${track.readyState}${track.muted ? ', muted' : ''}` : 'no mic';
+    try { rec.requestData && rec.state === 'recording' && rec.requestData(); } catch (e) {}
     rec.stop(); await done;
-    const type = (rec.mimeType || 'audio/webm').split(';')[0];
-    take = { blob: new Blob(chunks, { type }), ext: extOf(type), dur: (performance.now() - recStart) / 1000 };
+    await new Promise(r => setTimeout(r, 150));          // let a late dataavailable land
+    const chosen = rec.chosen, type = (rec.mimeType || chosen || 'audio/mp4').split(';')[0];
+    const blob = new Blob(chunks, { type });
+    const dur = (performance.now() - recStart) / 1000;
     rec = null; vid.pause(); $('#recdot').hidden = true; releaseMic();
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
+    if (blob.size < 1024 && dur > 1.5) {
+      store.set('badmimes', [...new Set([...badMimes(), chosen || 'default'])].join('|'));
+      take = null; mode = 'idle'; controls();
+      const next = pickMime();
+      msg(`That take came back empty (${type}, ${chunks.length} chunks, ${diag}). ` +
+          (next !== undefined ? `Switched to ${next || 'the browser default'}. Tap Record again.` : 'No other recording format left on this browser.'), true);
+      return;
+    }
+    take = { blob, ext: extOf(type), dur };
     mode = 'review'; controls();
-    msg(`Take: ${fmt(take.dur)}, ${(take.blob.size / 1024).toFixed(0)} KB. Play it back, redo, or upload.`);
+    msg(`Take: ${fmt(dur)}, ${(blob.size / 1024).toFixed(0)} KB (${type}). Play it back, redo, or upload.`);
   }
 
   // Take playback. iPhone notes: (1) while the mic is open, iOS routes audio to the quiet earpiece,
@@ -277,7 +297,7 @@
     try { await gh('/branches/' + encodeURIComponent(c.branch)); $('#s-msg').textContent = `✓ Can reach ${c.repo} @ ${c.branch}.`; }
     catch (e) { $('#s-msg').textContent = e.message; }
   };
-  $('#s-clear').onclick = () => { ['token', 'repo', 'branch'].forEach(k => store.set(k, '')); $('#s-token').value = ''; $('#s-repo').value = ''; $('#s-msg').textContent = 'Forgotten on this device.'; };
+  $('#s-clear').onclick = () => { ['token', 'repo', 'branch', 'badmimes'].forEach(k => store.set(k, '')); $('#s-token').value = ''; $('#s-repo').value = ''; $('#s-msg').textContent = 'Forgotten on this device.'; };
 
   // ---------------------------------------------------------------- routing
   function route() { const id = decodeURIComponent(location.hash.slice(1)); id ? showEdition(id) : showList(); }
