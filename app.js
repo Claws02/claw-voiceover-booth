@@ -58,7 +58,7 @@
   // ---------------------------------------------------------------- state
   const vid = $('#vid');
   let editions = [], ed = null, cur = 0, takes = {}, mode = 'idle';   // idle | count | rec | review | upload
-  let stream = null, rec = null, chunks = [], recStart = 0, take = null, raf = 0, wake = null, audio = null;
+  let stream = null, rec = null, chunks = [], recStart = 0, take = null, raf = 0, wake = null;
 
   function msg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
 
@@ -212,23 +212,38 @@
     rec.stop(); await done;
     const type = (rec.mimeType || 'audio/webm').split(';')[0];
     take = { blob: new Blob(chunks, { type }), ext: extOf(type), dur: (performance.now() - recStart) / 1000 };
-    rec = null; vid.pause(); $('#recdot').hidden = true;
+    rec = null; vid.pause(); $('#recdot').hidden = true; releaseMic();
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
     mode = 'review'; controls();
     msg(`Take: ${fmt(take.dur)}, ${(take.blob.size / 1024).toFixed(0)} KB. Play it back, redo, or upload.`);
   }
 
+  // Take playback. iPhone notes: (1) while the mic is open, iOS routes audio to the quiet earpiece,
+  // so the mic is released at Stop; (2) a persistent <audio> element, started inside the tap, is the
+  // reliable path; the muted video follows once the audio is actually playing.
+  const aud = $('#aud');
+  aud.addEventListener('playing', () => { vid.play().catch(() => {}); });
+  aud.addEventListener('ended', () => { vid.pause(); });
+  aud.addEventListener('error', () => {
+    const e = aud.error; if (!take) return;
+    msg(`Playback failed (${e ? 'code ' + e.code : 'unknown'}, ${take.blob.type || 'no type'}, ${(take.blob.size / 1024).toFixed(0)} KB). You can still upload; Claude can check the file.`, true);
+  });
   function playback() {
     if (!take) return;
-    if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); }
-    audio = new Audio(URL.createObjectURL(take.blob));
+    releaseMic();
+    if (aud.src) URL.revokeObjectURL(aud.src);
+    aud.src = URL.createObjectURL(take.blob);
     const s = ed.sections[cur];
-    vid.currentTime = s.start + 0.05; shown = -1;
-    audio.play().then(() => vid.play()).catch(() => msg('Playback blocked. Tap Play back again.', true));
+    vid.pause(); vid.currentTime = s.start + 0.05; shown = -1;
+    msg('Playing your take…');
+    const p = aud.play();
+    if (p) p.catch(err => msg(`Playback blocked (${err && err.name || 'error'}). Check the silent switch is off and tap Play back again.`, true));
     startLoop();
   }
 
-  function discard() { if (audio) { audio.pause(); audio = null; } take = null; if (mode === 'review') mode = 'idle'; controls(); }
+  function releaseMic() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+
+  function discard() { aud.pause(); take = null; if (mode === 'review') mode = 'idle'; controls(); }
 
   async function upload() {
     if (!take) return;
@@ -245,7 +260,7 @@
   function stopAll() {
     cancelAnimationFrame(raf);
     if (rec) { try { rec.stop(); } catch (e) {} rec = null; }
-    if (audio) { audio.pause(); audio = null; }
+    aud.pause(); releaseMic();
     try { vid.pause(); } catch (e) {}
     $('#count').hidden = true; $('#recdot').hidden = true;
     take = null; mode = 'idle'; msg('');
