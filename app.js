@@ -23,10 +23,14 @@
     if (r.status === 404 && opts.allow404) return null;
     if (!r.ok) {
       let m = ''; try { m = (await r.json()).message || ''; } catch (e) {}
-      if (r.status === 401) throw new Error('GitHub rejected the token (expired or mistyped). Update it in Settings.');
-      if (r.status === 403) throw new Error('The token can’t write here. It needs Contents: Read and write on ' + c.repo + '.');
-      if (r.status === 404) throw new Error('Not found: check the repo name, and that the ' + c.branch + ' branch exists.');
-      throw new Error('GitHub ' + r.status + (m ? ': ' + m : ''));
+      const need = r.headers.get('X-Accepted-GitHub-Permissions');
+      const said = (m ? ` GitHub said: “${m}”` : '') + (need ? ` (needs ${need})` : '') + ` [${r.status} on ${opts.method || 'GET'}]`;
+      if (r.status === 401) throw new Error('GitHub rejected the token (expired or mistyped). Update it in Settings.' + said);
+      if (r.status === 403) throw new Error('GitHub refused the write.' + said +
+        ' Check the token: Contents set to “Read and write” (the dropdown defaults to Read-only), then tap Update at the bottom of the token page.');
+      if (r.status === 413 || r.status === 422) throw new Error('GitHub refused the file.' + said);
+      if (r.status === 404) throw new Error('Not found: check the repo name, and that the ' + c.branch + ' branch exists.' + said);
+      throw new Error('GitHub error.' + said);
     }
     return r.status === 204 ? null : r.json();
   }
@@ -279,8 +283,14 @@
   $('#setform').addEventListener('submit', () => { save(); if (ed) refreshTakes(); });
   $('#s-test').onclick = async () => {
     save(); const c = cfg(); $('#s-msg').textContent = 'Checking…';
-    try { await gh('/branches/' + encodeURIComponent(c.branch)); $('#s-msg').textContent = `✓ Can reach ${c.repo} @ ${c.branch}.`; }
-    catch (e) { $('#s-msg').textContent = e.message; }
+    try {
+      await gh('/branches/' + encodeURIComponent(c.branch));
+      $('#s-msg').textContent = '✓ Can read. Checking write…';
+      const path = 'vo-inbox/.booth-write-test';
+      const res = await gh('/contents/' + enc(path), { method: 'PUT', body: JSON.stringify({ message: 'Booth write test', content: btoa('ok'), branch: c.branch }) });
+      await gh('/contents/' + enc(path), { method: 'DELETE', body: JSON.stringify({ message: 'Booth write test (cleanup)', sha: res.content.sha, branch: c.branch }) });
+      $('#s-msg').textContent = `✓ Can read and write ${c.repo} @ ${c.branch}.`;
+    } catch (e) { $('#s-msg').textContent = e.message; }
   };
   $('#s-clear').onclick = () => { ['token', 'repo', 'branch'].forEach(k => store.set(k, '')); $('#s-token').value = ''; $('#s-repo').value = ''; $('#s-msg').textContent = 'Forgotten on this device.'; };
 
