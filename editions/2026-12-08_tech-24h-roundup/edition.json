@@ -1,0 +1,269 @@
+{
+ "id": "2026-12-08_tech-24h-roundup",
+ "title": "What's new in tech: Dec 8",
+ "date": "2026-12-08",
+ "window": "LAST 24 HOURS · MON DEC 7 – TUE DEC 8",
+ "total": 366.85,
+ "sections": [
+  {
+   "id": "cold",
+   "label": "Cold open",
+   "start": 0.0,
+   "dur": 16.3,
+   "lines": [
+    [
+     0.4,
+     "What's new in tech: the last 24 hours, Monday morning to Tuesday morning."
+    ],
+    [
+     3.2,
+     "6 stories. Here's what happened."
+    ]
+   ]
+  },
+  {
+   "id": "s1",
+   "label": "Two old Linux kernel holes",
+   "start": 15.95,
+   "dur": 62,
+   "lines": [
+    [
+     0.4,
+     "Story one: two Linux kernel bugs went public on the same day. Both are old."
+    ],
+    [
+     6,
+     "The first has been there since 2017: any local user can hijack a TCP port."
+    ],
+    [
+     13,
+     "The second dates to 2006: crafted IPv6 packets can slip past firewall rules."
+    ],
+    [
+     20,
+     "Fixes are out: patched stable kernels have shipped, and distros are rolling them out."
+    ],
+    [
+     27,
+     "Bug one lets an unprivileged process take over a listening port and grab its traffic."
+    ],
+    [
+     34,
+     "Hacker News pointed at shared machines, like jump boxes, as the real risk."
+    ],
+    [
+     42,
+     "What to do: update the kernel. No IPv6 in use? Turn it off, or drop IPv6 fragments."
+    ],
+    [
+     51,
+     "Old code isn't safe code. It's just code nobody has looked at hard yet."
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "label": "Tesla–SpaceX merger is off",
+   "start": 77.6,
+   "dur": 58,
+   "lines": [
+    [
+     0.4,
+     "Story two: Tesla and SpaceX ended their merger talks."
+    ],
+    [
+     6,
+     "A Tesla filing says the two special committees couldn't agree on valuation and terms."
+    ],
+    [
+     12,
+     "Tesla stock fell about 10% on Monday, reports say."
+    ],
+    [
+     18,
+     "That's roughly $168 billion in market value, gone in a session."
+    ],
+    [
+     26,
+     "Investors had priced in the combination. That bet unwound fast."
+    ],
+    [
+     33,
+     "SpaceX shares dipped slightly, depending on who you ask."
+    ],
+    [
+     38,
+     "Both committees are now dissolved. There's no formal process to revive it."
+    ],
+    [
+     46,
+     "Some analysts say it's not over. Not investment advice."
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "label": "Allstate: outage was on purpose",
+   "start": 135.25,
+   "dur": 58,
+   "lines": [
+    [
+     0.4,
+     "Story three: Allstate says its huge outage was on purpose."
+    ],
+    [
+     6,
+     "Internal systems went dark on November 23rd, Thanksgiving week."
+    ],
+    [
+     12,
+     "Agents couldn't quote or bind policies for more than a week, TechCrunch reports."
+    ],
+    [
+     19,
+     "In an internal video, CEO Tom Wilson said: \"we did it intentionally.\""
+    ],
+    [
+     26,
+     "He didn't say why, or whether there was a cyberattack."
+    ],
+    [
+     32,
+     "Allstate hasn't filed an 8-K, the SEC form for a material cyber incident."
+    ],
+    [
+     37,
+     "Hacker News read it as executive-speak for a bad security scare. That's a guess."
+    ],
+    [
+     44,
+     "Watch for a trigger, and a filing. Pulling the plug is sometimes the right call."
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "label": "NYT sues SpaceX over Grok",
+   "start": 192.9,
+   "dur": 54,
+   "lines": [
+    [
+     0.4,
+     "Story four: The New York Times is suing SpaceX's AI unit, which runs Grok."
+    ],
+    [
+     6,
+     "It says Grok was trained on millions of its articles without permission."
+    ],
+    [
+     12,
+     "Reports say the Times wants billions in damages."
+    ],
+    [
+     18,
+     "It's the paper's second big AI suit, after OpenAI and Microsoft."
+    ],
+    [
+     25,
+     "The claim: Grok recites Times content verbatim and pulls readers off its site."
+    ],
+    [
+     32,
+     "SpaceX hasn't publicly answered yet."
+    ],
+    [
+     36,
+     "These cases will decide what AI models are allowed to learn from."
+    ]
+   ]
+  },
+  {
+   "id": "s5",
+   "label": "Zoom video codec zero-day",
+   "start": 246.55,
+   "dur": 56,
+   "lines": [
+    [
+     0.4,
+     "Story five: a researcher published a zero-day in Zoom's video codec."
+    ],
+    [
+     6,
+     "They say a crafted video frame overflows memory in Zoom's own H.264 decoder."
+    ],
+    [
+     12,
+     "They say Zoom 7.2.5 on Windows, macOS and Android is affected. Not independently verified."
+    ],
+    [
+     18,
+     "Zoom closed the report, saying the client doesn't have an overflow issue."
+    ],
+    [
+     25,
+     "Why it matters: video decoders chew on data from strangers all day."
+    ],
+    [
+     32,
+     "They ran code locally. Remote? That needs a meeting feature they couldn't enable."
+    ],
+    [
+     42,
+     "Keep Zoom updated, and watch for a patch or a rebuttal."
+    ]
+   ]
+  },
+  {
+   "id": "s6",
+   "label": "Cohere open-sources Transcribe 2",
+   "start": 302.2,
+   "dur": 52,
+   "lines": [
+    [
+     0.4,
+     "Story six: Cohere released Transcribe 2, an open speech-to-text model."
+    ],
+    [
+     6,
+     "It's 2 billion parameters, with a 450-million \"Nano\" version."
+    ],
+    [
+     12,
+     "It's Apache-licensed, weights on Hugging Face. It covers 14 languages."
+    ],
+    [
+     18,
+     "Cohere claims a 4.39% English error rate, best among open models."
+    ],
+    [
+     26,
+     "Why it matters: good transcription you can run yourself."
+    ],
+    [
+     36,
+     "Those benchmarks are Cohere's own. Watch for independent results."
+    ],
+    [
+     44,
+     "A good week to be making captions."
+    ]
+   ]
+  },
+  {
+   "id": "outro",
+   "label": "Outro",
+   "start": 353.85,
+   "dur": 13,
+   "lines": [
+    [
+     0.4,
+     "That's the day in tech. Sources are in the description."
+    ],
+    [
+     6.5,
+     "Back tomorrow with the next 24 hours."
+    ]
+   ]
+  }
+ ]
+}
