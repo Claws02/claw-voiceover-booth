@@ -1,5 +1,5 @@
-// CLAW voiceover booth. Static page: no third-party code. The GitHub token is kept in this
-// device's localStorage and sent only to api.github.com (the page's CSP allows nothing else).
+// CLAW voiceover booth: karaoke-style narration. Static page, no third-party code. The GitHub token
+// stays in this device's localStorage and is sent only to api.github.com (the CSP allows nothing else).
 'use strict';
 (() => {
   const $ = s => document.querySelector(s);
@@ -31,51 +31,51 @@
     return r.status === 204 ? null : r.json();
   }
   const enc = s => s.split('/').map(encodeURIComponent).join('/');
+  const ref = () => '?ref=' + encodeURIComponent(cfg().branch);
+  async function inbox(id) {
+    const r = await gh('/contents/' + enc('vo-inbox/' + id) + ref(), { allow404: true });
+    return Array.isArray(r) ? r.filter(f => f.type === 'file') : [];
+  }
   async function listTakes(id) {
     const c = cfg(); if (!c.token || !c.repo) return null;
-    const r = await gh('/contents/' + enc('vo-inbox/' + id) + '?ref=' + encodeURIComponent(c.branch), { allow404: true });
-    const m = {}; (Array.isArray(r) ? r : []).forEach(f => { if (f.type === 'file') m[f.name.replace(/\.[^.]+$/, '')] = f; });
+    const m = {}; (await inbox(id)).forEach(f => { if (!f.name.endsWith('.json')) m[f.name.replace(/\.[^.]+$/, '')] = f; });
     return m;
   }
   const b64 = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
-  async function uploadTake(ed, sec, blob, ext, durS) {
-    const c = cfg();
-    const path = `vo-inbox/${ed.id}/${sec.id}.${ext}`;
-    const existing = await gh('/contents/' + enc(path) + '?ref=' + encodeURIComponent(c.branch), { allow404: true });
+  async function put(path, blob, message, files) {
+    const old = files.find(f => f.path === path);
     await gh('/contents/' + enc(path), { method: 'PUT', body: JSON.stringify({
-      message: `VO take: ${ed.id} / ${sec.id} (${fmt(durS)})`, content: await b64(blob), branch: c.branch,
-      ...(existing && existing.sha ? { sha: existing.sha } : {}) }) });
-    // one take per section: remove an older take saved in another format
-    const all = await listTakesRaw(ed.id);
-    for (const f of all) if (f.name !== `${sec.id}.${ext}` && f.name.replace(/\.[^.]+$/, '') === sec.id)
-      await gh('/contents/' + enc(f.path), { method: 'DELETE', body: JSON.stringify({ message: `VO take: drop old ${f.name}`, sha: f.sha, branch: c.branch }) });
+      message, content: await b64(blob), branch: cfg().branch, ...(old ? { sha: old.sha } : {}) }) });
   }
-  async function listTakesRaw(id) {
-    const r = await gh('/contents/' + enc('vo-inbox/' + id) + '?ref=' + encodeURIComponent(cfg().branch), { allow404: true });
-    return Array.isArray(r) ? r : [];
+  async function uploadTake(ed, sec, t) {
+    const dir = `vo-inbox/${ed.id}/`, files = await inbox(ed.id);
+    await put(dir + sec.id + '.wav', t.blob, `VO take: ${ed.id} / ${sec.id} (${fmt(t.dur)}${t.agains ? ', ' + t.agains + ' retake' + (t.agains > 1 ? 's' : '') : ''})`, files);
+    const marks = new Blob([JSON.stringify({ lines: sec.lines.length, dur: +t.dur.toFixed(2), marks: t.marks }, null, 1)], { type: 'application/json' });
+    await put(dir + sec.id + '.json', marks, `VO marks: ${ed.id} / ${sec.id}`, files);
+    for (const f of files)                             // drop an older take of this chunk in another format
+      if (f.name.startsWith(sec.id + '.') && !/\.(wav|json)$/.test(f.name))
+        await gh('/contents/' + enc(f.path), { method: 'DELETE', body: JSON.stringify({ message: `VO take: drop old ${f.name}`, sha: f.sha, branch: cfg().branch }) });
   }
 
   // ---------------------------------------------------------------- state
-  const vid = $('#vid');
-  let editions = [], ed = null, cur = 0, takes = {}, mode = 'idle';   // idle | count | rec | review | upload
-  let stream = null, rec = null, chunks = [], recStart = 0, take = null, raf = 0, wake = null;
-
-  function msg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
+  let ed = null, cur = 0, line = 0, takes = {}, mode = 'idle';          // idle | count | rec | review | upload
+  let stream = null, rec = null, take = null, raf = 0, wake = null, level = 0, peak = 0, marks = [];
+  const aud = $('#aud');
+  const msg = (t, err) => { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); };
 
   // ---------------------------------------------------------------- views
   async function showList() {
     stopAll(); ed = null;
     $('#ed-view').hidden = true; $('#list-view').hidden = false;
     const box = $('#editions');
-    try {
-      editions = await (await fetch('editions.json', { cache: 'no-store' })).json();
-    } catch (e) { box.replaceChildren(el('p', { className: 'dim', textContent: 'Could not load editions.json.' })); return; }
+    let editions;
+    try { editions = await (await fetch('editions.json', { cache: 'no-store' })).json(); }
+    catch (e) { box.replaceChildren(el('p', { className: 'dim', textContent: 'Could not load editions.json.' })); return; }
     if (!editions.length) { box.replaceChildren(el('p', { className: 'dim', textContent: 'No editions waiting. New ones land here after each build.' })); return; }
     box.replaceChildren(...editions.map(e => {
-      const pill = el('span', { className: 'pill', textContent: e.sections + ' sections' });
-      const a = el('a', { className: 'card', href: '#' + e.id },
-        pill, el('div', { className: 't', textContent: e.title }),
-        el('div', { className: 'm', textContent: [e.window, fmt(e.total)].filter(Boolean).join(' · ') }));
+      const pill = el('span', { className: 'pill', textContent: e.sections + ' chunks' });
+      const a = el('a', { className: 'card', href: '#' + e.id }, pill, el('div', { className: 't', textContent: e.title }),
+        el('div', { className: 'm', textContent: [e.window, '~' + fmt(e.total)].filter(Boolean).join(' · ') }));
       listTakes(e.id).then(m => { if (!m) return; const n = Object.keys(m).length; pill.textContent = `${n} of ${e.sections} recorded`; if (n >= e.sections) pill.classList.add('done'); }).catch(() => {});
       return a;
     }));
@@ -86,13 +86,10 @@
     $('#list-view').hidden = true; $('#ed-view').hidden = false;
     try { ed = await (await fetch(`editions/${encodeURIComponent(id)}/edition.json`, { cache: 'no-store' })).json(); }
     catch (e) { ed = null; $('#edtitle').textContent = 'Edition not found'; return; }
-    vid.src = `editions/${encodeURIComponent(id)}/${ed.video}`;
     $('#edtitle').textContent = ed.title;
-    $('#edsub').textContent = [ed.window, fmt(ed.total), ed.sections.length + ' sections'].filter(Boolean).join(' · ');
-    const saved = +store.get('sec.' + id) || 0;
-    cur = Math.min(saved, ed.sections.length - 1);
+    $('#edsub').textContent = [ed.window, ed.sections.length + ' chunks'].filter(Boolean).join(' · ');
     takes = {};
-    drawSections(); select(cur, false); controls();
+    select(Math.min(+store.get('sec.' + id) || 0, ed.sections.length - 1));
     refreshTakes();
   }
 
@@ -107,94 +104,56 @@
       const done = takes[s.id];
       const li = el('li', { className: i === cur ? 'on' : '', tabIndex: 0 },
         el('span', { className: 'n', textContent: s.id }), el('span', { className: 'lab', textContent: s.label }),
-        el('span', { className: 'd', textContent: '~' + fmt(s.dur) }),
+        el('span', { className: 'd', textContent: s.lines.length + ' lines' }),
         el('span', { className: 'pill' + (done ? ' done' : ''), textContent: done ? 'Take ✓' : 'No take' }));
-      const go = () => { if (mode === 'idle' || mode === 'review') { discard(); select(i, true); } };
+      const go = () => { if (mode === 'idle' || mode === 'review') { discard(); select(i); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
       li.onclick = go; li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
       return li;
     }));
   }
 
-  function select(i, scroll) {
+  function select(i) {
     cur = i; store.set('sec.' + ed.id, String(i));
     const s = ed.sections[i];
-    [...$('#sections').children].forEach((li, k) => li.classList.toggle('on', k === i));
-    $('#secname').textContent = `${s.id} · ${s.label} · ~${fmt(s.dur)}`;
-    showLine(0);
-    const seek = () => { vid.currentTime = s.start + 0.05; };
-    vid.readyState >= 1 ? seek() : vid.addEventListener('loadedmetadata', seek, { once: true });
-    $('#sprog').style.width = '0';
-    controls();
-    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('#secname').textContent = `${s.id} · ${s.label}`;
+    setLine(0); drawSections(); controls(); msg('');
   }
 
-  function lineAt(lt) {
-    const L = ed.sections[cur].lines; let k = 0;
-    for (let j = 0; j < L.length; j++) if (lt >= L[j][0] - 0.25) k = j;
-    return k;
-  }
-  let shown = -1;
-  function showLine(k) {
-    if (k === shown) return; shown = k;
-    const L = ed.sections[cur].lines;
-    $('#line').textContent = L[k] ? L[k][1] : '';
-    $('#next').textContent = L[k + 1] ? L[k + 1][1] : '';
+  function setLine(k) {
+    const L = ed.sections[cur].lines.map(x => Array.isArray(x) ? x[1] : x);
+    line = Math.max(0, Math.min(k, L.length - 1));
+    $('#prev').textContent = L[line - 1] || '';
+    $('#line').textContent = L[line] || '';
+    $('#next').textContent = L[line + 1] || '';
+    $('#next2').textContent = L[line + 2] || '';
+    $('#lineno').textContent = `line ${line + 1} of ${L.length}`;
   }
 
   function controls() {
-    const c = $('#controls'); const B = (t, cls, fn, dis) => el('button', { className: cls, textContent: t, onclick: fn, disabled: !!dis });
-    const s = ed && ed.sections[cur];
-    const kids = [];
+    const c = $('#controls'), B = (t, cls, fn, dis) => el('button', { className: cls, textContent: t, onclick: fn, disabled: !!dis });
+    const s = ed && ed.sections[cur], last = s && line >= s.lines.length - 1;
+    $('#prompt').classList.toggle('live', mode === 'rec');
+    const k = [];
     if (mode === 'idle') {
-      kids.push(B(takes[s.id] ? '● Record again' : '● Record', 'rec', startTake));
-      kids.push(B('▶ Watch', 'ghost', () => watch()));
-      kids.push(B('Next ›', 'ghost', () => { if (cur < ed.sections.length - 1) select(cur + 1, false); }, cur >= ed.sections.length - 1));
-    } else if (mode === 'count') kids.push(B('Cancel', 'ghost', () => { stopAll(); select(cur, false); }));
-    else if (mode === 'rec') kids.push(B('■ Stop', 'rec', stopTake));
-    else if (mode === 'review') {
-      kids.push(B('▶ Play back', 'ghost', playback));
-      kids.push(B('↺ Redo', 'ghost', () => { discard(); startTake(); }));
-      kids.push(B('⇪ Upload take', 'primary', upload));
-    } else if (mode === 'upload') kids.push(B('Uploading…', 'ghost', null, true));
-    c.replaceChildren(...kids);
-  }
-
-  // ---------------------------------------------------------------- playback loop
-  function loop() {
-    const s = ed.sections[cur]; const lt = vid.currentTime - s.start;
-    showLine(lineAt(lt));
-    $('#sprog').style.width = Math.min(100, Math.max(0, 100 * lt / s.dur)) + '%';
-    if (mode === 'rec') $('#rectime').textContent = fmt((performance.now() - recStart) / 1000) + ' ' + '▮'.repeat(Math.min(5, Math.ceil(level * 12))).padEnd(5, '▯');
-    if (mode === 'review' && take && !aud.paused) {      // playback: the picture follows the take
-      const v0 = s.start + 0.05, want = v0 + (aud.currentTime - take.sync);
-      if (want < v0) { if (!vid.paused) vid.pause(); if (!vid.seeking && Math.abs(vid.currentTime - v0) > 0.1) vid.currentTime = v0; }
-      else if (want < s.start + s.dur - 0.05) {
-        if (vid.paused) vid.play().catch(() => {});
-        if (!vid.seeking && Math.abs(vid.currentTime - want) > 0.2) vid.currentTime = want;
-      }
-    }
-    if (lt >= s.dur - 0.05 && !vid.paused) {
-      vid.pause();
-      if (mode === 'rec') msg('Section finished. Wrap up your line, then tap Stop.');
-    }
-    raf = requestAnimationFrame(loop);
-  }
-  function startLoop() { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
-
-  function watch(fromAudio) {
-    const s = ed.sections[cur];
-    vid.currentTime = s.start + 0.05; shown = -1;
-    vid.play().catch(() => msg('Tap Watch again to start the video.', true));
-    startLoop();
+      k.push(B(takes[s.id] ? '● Record again' : '● Record', 'rec', startTake));
+      k.push(B('‹ Line', 'ghost', () => setLine(line - 1), line === 0));
+      k.push(B('Line ›', 'ghost', () => setLine(line + 1), last));
+      k.push(B('Next chunk ›', 'ghost', () => select(cur + 1), cur >= ed.sections.length - 1));
+    } else if (mode === 'count') k.push(B('Cancel', 'ghost', () => { stopAll(); select(cur); }));
+    else if (mode === 'rec') {
+      k.push(B('↺ Again', 'ghost', again));
+      k.push(last ? B('■ Done', 'rec', stopTake) : B('Next line ▸', 'primary', next));
+      if (!last) k.push(B('■ Stop', 'ghost', stopTake));
+    } else if (mode === 'review') {
+      k.push(B('▶ Play back', 'ghost', playback));
+      k.push(B('↺ Redo chunk', 'ghost', () => { discard(); startTake(); }));
+      k.push(B('⇪ Upload take', 'primary', upload));
+    } else if (mode === 'upload') k.push(B('Uploading…', 'ghost', null, true));
+    c.replaceChildren(...k);
   }
 
   // ---------------------------------------------------------------- recording
-  // Raw capture, no MediaRecorder: on iPhone, MediaRecorder can hand back zero data while the mic is
-  // live (it did, in every format). Instead the mic feeds Web Audio, we keep the raw samples and write
-  // a 16-bit mono WAV ourselves. Plays everywhere, and the build pipeline reads it directly.
-  const extOf = () => 'wav';
-  let level = 0, peak = 0;
-
+  // Raw capture through Web Audio, written as a 16-bit mono WAV (MediaRecorder returned no data on iPhone).
   function wav(bufs, rate) {
     const n = bufs.reduce((a, b) => a + b.length, 0);
     const dv = new DataView(new ArrayBuffer(44 + n * 2));
@@ -207,120 +166,111 @@
     for (const b of bufs) for (let i = 0; i < b.length; i++) { const x = Math.max(-1, Math.min(1, b[i])); dv.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
     return new Blob([dv.buffer], { type: 'audio/wav' });
   }
+  const now = () => rec ? rec.got / rec.ac.sampleRate : 0;     // seconds into the take, on the WAV's own clock
 
   async function startTake() {
     msg('');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !navigator.mediaDevices) { msg('This browser can’t record audio. Try Safari or Chrome.', true); return; }
-    const ac = new AC();                                  // created inside the tap, so iOS lets it run
+    const ac = new AC();                                 // created inside the tap so iOS lets it run
     ac.resume().catch(() => {});
     try {
       if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
     } catch (e) { ac.close(); msg('Microphone blocked. Allow mic access for this site in your browser settings.', true); return; }
     try { wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch (e) { wake = null; }
-    const s = ed.sections[cur];
-    vid.pause(); vid.currentTime = s.start + 0.05; shown = -1; showLine(0);
-    // wire the mic now (during the countdown) so capture is warm when recording starts
-    const src = ac.createMediaStreamSource(stream);
-    const proc = ac.createScriptProcessor(4096, 1, 1);
-    const bufs = [], syncs = []; let got = 0; const v0 = s.start + 0.05;
+    const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1);
+    rec = { ac, bufs: [], got: 0, stop: () => { try { src.disconnect(); proc.disconnect(); } catch (e) {} ac.close().catch(() => {}); } };
     proc.onaudioprocess = e => {
       const d = e.inputBuffer.getChannelData(0);
       let m = 0; for (let i = 0; i < d.length; i += 16) { const v = Math.abs(d[i]); if (v > m) m = v; }
       level = m;
-      if (mode === 'rec') {
-        bufs.push(new Float32Array(d)); if (m > peak) peak = m;
-        // sync probe: how far the take is ahead of the picture (iPhone starts the video late)
-        got += d.length;
-        if (!vid.paused && !vid.seeking && vid.readyState >= 3) syncs.push(got / ac.sampleRate - (vid.currentTime - v0));
-      }
+      if (mode === 'rec' && rec) { rec.bufs.push(new Float32Array(d)); rec.got += d.length; if (m > peak) peak = m; }
     };
-    src.connect(proc); proc.connect(ac.destination);     // output stays silent; the connection keeps it running
-    rec = { ac, bufs, syncs, stop: () => { try { src.disconnect(); proc.disconnect(); } catch (e) {} ac.close().catch(() => {}); } };
+    src.connect(proc); proc.connect(ac.destination);   // output stays silent; the connection keeps it running
+    setLine(0); marks = [];
     mode = 'count'; controls();
     const cd = $('#count'); cd.hidden = false;
-    for (const n of [3, 2, 1]) { if (mode !== 'count') { cd.hidden = true; return; } cd.textContent = n; await new Promise(r => setTimeout(r, 850)); }
+    for (const n of [3, 2, 1]) { if (mode !== 'count') { cd.hidden = true; return; } cd.textContent = n; await new Promise(r => setTimeout(r, 800)); }
     cd.hidden = true; if (mode !== 'count') return;
     await ac.resume().catch(() => {});
-    peak = 0; recStart = performance.now();
-    mode = 'rec'; controls(); $('#recdot').hidden = false;
-    vid.play().catch(() => {});
-    startLoop();
+    peak = 0; mode = 'rec'; controls(); $('#recdot').hidden = false;
+    cancelAnimationFrame(raf);
+    const tick = () => { $('#rectime').textContent = fmt(now()) + ' ' + '▮'.repeat(Math.min(5, Math.ceil(level * 12))).padEnd(5, '▯'); raf = requestAnimationFrame(tick); };
+    tick();
+  }
+
+  function next() {
+    if (mode !== 'rec') return;
+    const L = ed.sections[cur].lines.length;
+    marks.push({ t: +now().toFixed(2), line, kind: 'next' });
+    if (line < L - 1) { setLine(line + 1); controls(); } else stopTake();
+  }
+  function again() {
+    if (mode !== 'rec') return;
+    marks.push({ t: +now().toFixed(2), line, kind: 'again' });
+    const p = $('#line'); p.style.opacity = '0.35'; setTimeout(() => { p.style.opacity = ''; }, 180);
+    msg(`Line ${line + 1} again. The flubbed try gets cut in post.`);
   }
 
   async function stopTake() {
     if (!rec) return;
-    const r = rec; rec = null;
-    mode = 'stopping';
-    const track = stream && stream.getAudioTracks()[0];
-    const diag = `${track ? 'mic ' + track.readyState + (track.muted ? ', muted' : '') : 'no mic'}, audio ${r.ac.state}, ${r.ac.sampleRate} Hz`;
-    const rate = r.ac.sampleRate;
-    r.stop();
-    const dur = (performance.now() - recStart) / 1000;
-    vid.pause(); $('#recdot').hidden = true; releaseMic();
+    const r = rec, rate = r.ac.sampleRate, dur = now();
+    if (!marks.length || marks[marks.length - 1].kind !== 'next' || marks[marks.length - 1].line !== line)
+      marks.push({ t: +dur.toFixed(2), line, kind: 'stop' });
+    rec = null; r.stop(); cancelAnimationFrame(raf);
+    $('#recdot').hidden = true; releaseMic();
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
-    const samples = r.bufs.reduce((a, b) => a + b.length, 0);
-    if (samples < rate * 0.5) {
-      take = null; mode = 'idle'; controls();
-      msg(`No audio came through (${(samples / rate).toFixed(1)} s captured; ${diag}). Tap Record to try again.`, true);
-      return;
-    }
-    const sv = r.syncs.slice(Math.floor(r.syncs.length * 0.2)).sort((a, b) => a - b);   // skip start-up jitter
-    const sync = sv.length ? Math.max(0, sv[Math.floor(sv.length / 2)]) : 0;
-    take = { blob: wav(r.bufs, rate), ext: 'wav', dur: samples / rate, sync };
-    mode = 'review'; controls();
+    if (r.got < rate * 0.5) { take = null; mode = 'idle'; setLine(0); controls(); msg(`No audio came through (${(r.got / rate).toFixed(1)} s). Tap Record to try again.`, true); return; }
+    const agains = marks.filter(m => m.kind === 'again').length;
+    take = { blob: wav(r.bufs, rate), dur: r.got / rate, marks, agains };
+    mode = 'review'; setLine(0); controls();
     const quiet = peak < 0.02;
-    msg(`Take: ${fmt(take.dur)}, ${(take.blob.size / 1048576).toFixed(1)} MB` +
+    msg(`Take: ${fmt(take.dur)}${agains ? `, ${agains} line${agains > 1 ? 's' : ''} redone` : ''}` +
         (quiet ? '. It sounds nearly silent: check the mic isn’t covered.' : '. Play it back, redo, or upload.'), quiet);
-  }
-
-  // Take playback. iPhone notes: (1) while the mic is open, iOS routes audio to the quiet earpiece,
-  // so the mic is released at Stop; (2) a persistent <audio> element, started inside the tap, is the
-  // reliable path; the muted video is slaved to the audio clock in loop(), offset by the sync measured while recording.
-  const aud = $('#aud');
-  aud.addEventListener('ended', () => { vid.pause(); });
-  aud.addEventListener('error', () => {
-    const e = aud.error; if (!take) return;
-    msg(`Playback failed (${e ? 'code ' + e.code : 'unknown'}, ${take.blob.type || 'no type'}, ${(take.blob.size / 1024).toFixed(0)} KB). You can still upload; Claude can check the file.`, true);
-  });
-  function playback() {
-    if (!take) return;
-    releaseMic();
-    if (aud.src) URL.revokeObjectURL(aud.src);
-    aud.src = URL.createObjectURL(take.blob);
-    const s = ed.sections[cur];
-    vid.pause(); vid.currentTime = s.start + 0.05; shown = -1;
-    msg('Playing your take…');
-    const p = aud.play();
-    if (p) p.catch(err => msg(`Playback blocked (${err && err.name || 'error'}). Check the silent switch is off and tap Play back again.`, true));
-    startLoop();
   }
 
   function releaseMic() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
 
+  // ---------------------------------------------------------------- playback (audio only)
+  aud.addEventListener('error', () => { if (take) msg(`Playback failed (code ${aud.error ? aud.error.code : '?'}). You can still upload.`, true); });
+  aud.addEventListener('ended', () => msg('Done playing. Redo the chunk or upload it.'));
+  function playback() {
+    if (!take) return;
+    if (aud.src) URL.revokeObjectURL(aud.src);
+    aud.src = URL.createObjectURL(take.blob);
+    msg('Playing your take…');
+    const p = aud.play();
+    if (p) p.catch(err => msg(`Playback blocked (${err && err.name || 'error'}). Check the silent switch and tap Play back again.`, true));
+  }
   function discard() { aud.pause(); take = null; if (mode === 'review') mode = 'idle'; controls(); }
 
   async function upload() {
     if (!take) return;
     mode = 'upload'; controls(); msg('Uploading to GitHub…');
     try {
-      await uploadTake(ed, ed.sections[cur], take.blob, take.ext, take.dur);
-      takes[ed.sections[cur].id] = { name: ed.sections[cur].id + '.' + take.ext };
-      take = null; mode = 'idle'; drawSections();
-      msg('Uploaded ✓');
-      if (cur < ed.sections.length - 1) select(cur + 1, false); else { controls(); msg('Uploaded ✓ That was the last section. Tell Claude to build the voiceover.'); }
+      await uploadTake(ed, ed.sections[cur], take);
+      takes[ed.sections[cur].id] = {}; take = null; mode = 'idle';
+      if (cur < ed.sections.length - 1) { select(cur + 1); msg('Uploaded ✓ Next chunk is up.'); }
+      else { drawSections(); controls(); msg('Uploaded ✓ That was the last chunk. Tell Claude to build the voiceover.'); }
     } catch (e) { mode = 'review'; controls(); msg(e.message, true); }
   }
 
   function stopAll() {
     cancelAnimationFrame(raf);
-    if (rec) { try { rec.stop(); } catch (e) {} rec = null; }
+    if (rec) { rec.stop(); rec = null; }
     aud.pause(); releaseMic();
-    try { vid.pause(); } catch (e) {}
     $('#count').hidden = true; $('#recdot').hidden = true;
     take = null; mode = 'idle'; msg('');
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
   }
+
+  // tap the prompt = next line; keyboard: Space / → next, ← / Backspace again
+  $('#prompt').addEventListener('click', e => { if (mode === 'rec') next(); });
+  document.addEventListener('keydown', e => {
+    if (mode !== 'rec' || e.target.closest('input,dialog')) return;
+    if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'Backspace') { e.preventDefault(); again(); }
+  });
 
   // ---------------------------------------------------------------- settings
   const dlg = $('#settings');
@@ -335,7 +285,7 @@
   $('#s-clear').onclick = () => { ['token', 'repo', 'branch'].forEach(k => store.set(k, '')); $('#s-token').value = ''; $('#s-repo').value = ''; $('#s-msg').textContent = 'Forgotten on this device.'; };
 
   // ---------------------------------------------------------------- routing
-  function route() { const id = decodeURIComponent(location.hash.slice(1)); id ? showEdition(id) : showList(); }
+  function route() { if (mode === 'rec') return; const id = decodeURIComponent(location.hash.slice(1)); id ? showEdition(id) : showList(); }
   window.addEventListener('hashchange', route);
   $('#home').onclick = e => { e.preventDefault(); if (mode === 'rec') return; location.hash = ''; };
   route();

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; media-src 'self' blob:; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; media-src blob:; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#100d26">
 <title>CLAW voiceover booth</title>
@@ -15,26 +15,24 @@
 
 <main id="list-view" class="wrap">
   <h1>Editions</h1>
-  <p class="lede">Pick an edition. Each section plays muted with its script under it. Talk along, review the take, and upload it.</p>
+  <p class="lede">Pick an edition. Pick an edition, then a chunk. The lines come up one at a time like karaoke: read, tap Next. Flub one? Tap Again and read it once more. Claude cleans it all up in post.</p>
   <div id="editions"><p class="dim">Loading…</p></div>
 </main>
 
 <main id="ed-view" class="wrap" hidden>
   <div class="stage">
-    <div class="vbox">
-      <video id="vid" playsinline muted preload="auto"></video>
-      <audio id="aud" playsinline preload="auto"></audio>
+    <div class="prompt" id="prompt" aria-live="polite">
+      <div class="phead"><span id="secname" class="secname"></span><span id="lineno" class="lineno"></span></div>
+      <div id="prev" class="prev"></div>
+      <div id="line" class="line"></div>
+      <div id="next" class="next"></div>
+      <div id="next2" class="next n2"></div>
       <div id="count" class="count" hidden></div>
       <div id="recdot" class="recdot" hidden>● REC <span id="rectime">0:00</span></div>
     </div>
-    <div class="prompt" aria-live="polite">
-      <div id="secname" class="secname"></div>
-      <div id="line" class="line"></div>
-      <div id="next" class="next"></div>
-      <div class="sbar"><i id="sprog"></i></div>
-    </div>
     <div class="controls" id="controls"></div>
     <div id="msg" class="msg" role="status"></div>
+    <audio id="aud" playsinline preload="auto"></audio>
   </div>
   <h2 id="edtitle"></h2>
   <p id="edsub" class="dim"></p>
