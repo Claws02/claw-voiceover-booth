@@ -5,6 +5,8 @@ A phone-first karaoke teleprompter for narrating CLAW videos.
 - The lines come up one at a time: read one, then tap **Next** (or tap the prompt). Flub a line? Tap **Again** and read it once more.
 - Play the take back, then upload it. Each take goes up as a WAV, plus a small log of your Next and Again taps.
 
+Where things stand and what's next: [`docs/STATUS.md`](docs/STATUS.md). What was done: [`docs/LOG.md`](docs/LOG.md).
+
 The research repo's post-production then:
 - cuts the flubbed attempts and tightens long pauses;
 - cleans up the audio;
