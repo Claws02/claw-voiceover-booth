@@ -1,0 +1,205 @@
+{
+ "id": "2026-12-12_tech-48h-roundup-test",
+ "title": "What's new in tech: Dec 12",
+ "date": "2026-12-12",
+ "window": "LAST 48 HOURS · THU DEC 10 – SAT DEC 12",
+ "total": 300.95,
+ "sections": [
+  {
+   "id": "cold",
+   "label": "Cold open",
+   "start": 0.0,
+   "dur": 13.7,
+   "lines": [
+    [
+     0.4,
+     "What's new in tech: the last 48 hours, Thursday morning to Saturday morning."
+    ],
+    [
+     3.2,
+     "4 stories. Here's what happened."
+    ]
+   ]
+  },
+  {
+   "id": "s1",
+   "label": "Emergency fix for an IIS zero-day",
+   "start": 13.35,
+   "dur": 68,
+   "lines": [
+    [
+     0.4,
+     "Story one: Microsoft rushed out an emergency fix for a web server bug attackers already use."
+    ],
+    [
+     7,
+     "It's in IIS, Microsoft's web server, and Microsoft rates it Critical."
+    ],
+    [
+     14,
+     "Apps using ASP.NET Forms sign-in can have their access rules bypassed by one crafted request."
+    ],
+    [
+     21,
+     "Depending on the setup, that can leak data, crash the server, or let an attacker run code."
+    ],
+    [
+     28,
+     "The fix shipped Thursday, outside the normal Patch Tuesday schedule."
+    ],
+    [
+     35,
+     "CISA added it to its exploited list, with a federal deadline of December 13."
+    ],
+    [
+     42,
+     "What to do: install it, plus Tuesday's .NET fix, then restart the server."
+    ],
+    [
+     50,
+     "Restarting IIS alone isn't enough, and a firewall rule only buys you time."
+    ],
+    [
+     57,
+     "Exploited, critical, and one restart away from fixed."
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "label": "GitHub: 4,300 repos copied",
+   "start": 81.0,
+   "dur": 68,
+   "lines": [
+    [
+     0.4,
+     "Story two: GitHub's breach from May turned out bigger than it first said."
+    ],
+    [
+     7,
+     "GitHub now says about 4,300 internal repositories were copied, up from 3,800."
+    ],
+    [
+     14,
+     "The way in: a poisoned VS Code extension took a GitHub CLI token from one laptop."
+    ],
+    [
+     21,
+     "The attacker then ran workflows in 11 internal repos to print their secrets."
+    ],
+    [
+     28,
+     "One copied repo held a signing key for Enterprise Server updates. GitHub rotated it."
+    ],
+    [
+     35,
+     "GitHub says it found no evidence of access to customer repositories."
+    ],
+    [
+     42,
+     "What to do: most people, nothing. Nx Console users, check for version 18.95.0."
+    ],
+    [
+     50,
+     "If it was ever installed, rotate every credential on that machine."
+    ],
+    [
+     57,
+     "One extension, one token, four thousand repos."
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "label": "OpenAI ships GPT-6.3 Astra",
+   "start": 148.65,
+   "dur": 70,
+   "lines": [
+    [
+     0.4,
+     "Story three: OpenAI released GPT-6.3 Astra, its new ChatGPT flagship."
+    ],
+    [
+     7,
+     "It's rolling out to paid ChatGPT plans and Codex, and it's in the API."
+    ],
+    [
+     14,
+     "OpenAI says paid users get three times the usage they had with 6.2."
+    ],
+    [
+     21,
+     "API pricing stays the same: 8 dollars per million tokens in, 40 out."
+    ],
+    [
+     28,
+     "A new persistent mode can work on one job for hours, sometimes more than a day, OpenAI says."
+    ],
+    [
+     35,
+     "It also takes in audio and video directly, not just transcripts."
+    ],
+    [
+     42,
+     "OpenAI claims it beats rival models on most coding tests. Those are its own numbers."
+    ],
+    [
+     52,
+     "Watch for independent results before you switch."
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "label": "RISC-V becomes an ISO standard",
+   "start": 218.3,
+   "dur": 70,
+   "lines": [
+    [
+     0.4,
+     "Story four: RISC-V, the open chip instruction set, is now an international standard."
+    ],
+    [
+     8,
+     "ISO and IEC approved its two main manuals as standard 26791, parts 1 and 2."
+    ],
+    [
+     16,
+     "Both ballots passed with 100 percent yes votes and no comments."
+    ],
+    [
+     24,
+     "Why it matters: some buyers, like governments, prefer formal international standards."
+    ],
+    [
+     32,
+     "Formal publication is still to come, RISC-V International says."
+    ],
+    [
+     40,
+     "It also says RISC-V is now the only ISA with this status. That's its claim."
+    ],
+    [
+     50,
+     "An open design, now with an official stamp."
+    ]
+   ]
+  },
+  {
+   "id": "outro",
+   "label": "Outro",
+   "start": 287.95,
+   "dur": 13,
+   "lines": [
+    [
+     0.4,
+     "That's the last two days in tech. Sources are in the description."
+    ],
+    [
+     6.5,
+     "Back Monday with the weekend."
+    ]
+   ]
+  }
+ ]
+}
